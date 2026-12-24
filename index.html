@@ -43,10 +43,7 @@
     border-radius: 6px;
     cursor: pointer;
   }
-  #win {
-    display: none;
-    margin-top: 30px;
-  }
+  #win { display: none; margin-top: 30px; }
   #win h2 { color: #27ae60; font-size: 2rem; }
   #win a {
     display: inline-block;
@@ -90,6 +87,7 @@
 const size = 3;
 let tiles = [];
 let solved = false;
+let shuffling = false;
 
 function init() {
   const container = document.getElementById("puzzle-container");
@@ -105,26 +103,30 @@ function init() {
       const row = Math.floor(i / size);
       const col = i % size;
       tile.style.backgroundPosition = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
+      tile.dataset.correct = i;
       tile.onclick = () => moveTile(i);
     }
     container.appendChild(tile);
     tiles.push(tile);
   }
-  shuffle(false);
+  shuffle(true);
 }
 
 function moveTile(index) {
-  if (solved) return;
+  if (solved || shuffling) return;
   const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
   const row = Math.floor(index / size), col = index % size;
   const eRow = Math.floor(emptyIndex / size), eCol = emptyIndex % size;
   if (Math.abs(row - eRow) + Math.abs(col - eCol) === 1) {
     const tile = tiles[index], empty = tiles[emptyIndex];
     const tempBg = tile.style.backgroundPosition;
+    const tempCorrect = tile.dataset.correct;
     tile.style.backgroundPosition = "";
     tile.className = "tile empty";
+    delete tile.dataset.correct;
     empty.style.backgroundPosition = tempBg;
     empty.className = "tile";
+    empty.dataset.correct = tempCorrect;
     empty.onclick = () => moveTile(index);
     tile.onclick = null;
     [tiles[index], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[index]];
@@ -133,39 +135,38 @@ function moveTile(index) {
 }
 
 function checkSolved() {
+  if (shuffling) return;
   for (let i = 0; i < size * size - 1; i++) {
-    const row = Math.floor(i / size), col = i % size;
-    const expected = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
-    if (tiles[i].style.backgroundPosition !== expected) return;
+    if (tiles[i].dataset.correct != i) return;
   }
   if (tiles[size*size-1].classList.contains("empty")) {
     solved = true;
-    document.getElementById("message").textContent = "";
     fireworks();
     setTimeout(() => {
       document.getElementById("puzzle-container").style.display = "none";
       document.getElementById("win").style.display = "block";
-    }, 800);
+    }, 700);
   }
 }
 
 function fireworks() {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 50; i++) {
     const fw = document.createElement("div");
     fw.className = "firework";
     fw.style.left = "50%";
     fw.style.top = "40%";
     fw.style.background = `hsl(${Math.random()*360}, 100%, 60%)`;
-    fw.style.setProperty("--x", `${(Math.random()-0.5)*400}px`);
-    fw.style.setProperty("--y", `${(Math.random()-0.5)*400}px`);
+    fw.style.setProperty("--x", `${(Math.random()-0.5)*500}px`);
+    fw.style.setProperty("--y", `${(Math.random()-0.5)*500}px`);
     document.body.appendChild(fw);
     setTimeout(() => fw.remove(), 1000);
   }
 }
 
-function shuffle(doShuffle = true) {
-  if (!doShuffle || solved) return;
-  for (let i = 0; i < 120; i++) {
+function shuffle(force = false) {
+  if (solved && !force) return;
+  shuffling = true;
+  for (let i = 0; i < 200; i++) {
     const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
     const neighbors = [];
     const r = Math.floor(emptyIndex / size), c = emptyIndex % size;
@@ -173,11 +174,25 @@ function shuffle(doShuffle = true) {
     if (r < size-1) neighbors.push(emptyIndex + size);
     if (c > 0) neighbors.push(emptyIndex - 1);
     if (c < size-1) neighbors.push(emptyIndex + 1);
-    if (neighbors.length) moveTile(neighbors[Math.floor(Math.random()*neighbors.length)]);
+    if (neighbors.length) {
+      const rand = neighbors[Math.floor(Math.random()*neighbors.length)];
+      // Move without checking win
+      const tile = tiles[rand], empty = tiles[emptyIndex];
+      const tempBg = tile.style.backgroundPosition;
+      const tempCorrect = tile.dataset.correct;
+      tile.style.backgroundPosition = "";
+      tile.className = "tile empty";
+      delete tile.dataset.correct;
+      empty.style.backgroundPosition = tempBg;
+      empty.className = "tile";
+      empty.dataset.correct = tempCorrect;
+      [tiles[rand], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[rand]];
+    }
   }
-  document.getElementById("message").textContent = "";
+  shuffling = false;
   document.getElementById("win").style.display = "none";
   document.getElementById("puzzle-container").style.display = "grid";
+  document.getElementById("message").textContent = "";
 }
 init();
 </script>
