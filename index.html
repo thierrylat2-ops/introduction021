@@ -19,21 +19,22 @@
   h1 { color: #2c3e50; }
   #board {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    width: min(90vw, 360px);
-    height: min(90vw, 360px);
-    gap: 3px;
+    grid-template-columns: repeat(3, 120px);
+    grid-template-rows: repeat(3, 120px);
+    gap: 2px;
     background: #222;
     border: 4px solid #2c3e50;
     border-radius: 8px;
     margin: 20px 0;
   }
   .tile {
-    background-size: 300% 300%;
-    background-image: url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=80');
+    width: 120px;
+    height: 120px;
+    background-image: url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=360&q=80');
+    background-size: 360px 360px;
     cursor: pointer;
   }
-  .empty { background: #ccc; }
+  .empty { background: #ddd; }
   button {
     margin-top: 10px;
     padding: 10px 20px;
@@ -55,17 +56,6 @@
     border-radius: 8px;
     font-weight: bold;
   }
-  .firework {
-    position: fixed;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    pointer-events: none;
-    animation: boom 1s ease-out forwards;
-  }
-  @keyframes boom {
-    to { transform: translate(var(--tx), var(--ty)); opacity: 0; }
-  }
 </style>
 </head>
 <body>
@@ -84,87 +74,59 @@
 
 <script>
 const size = 3;
-let board = []; // contient les indices corrects des tuiles
+let positions = [0,1,2,3,4,5,6,7,8];
 let empty = 8;
 let won = false;
 
-function createBoard() {
-  const el = document.getElementById("board");
-  el.innerHTML = "";
-  board = [];
+function draw() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
   for (let i = 0; i < 9; i++) {
     const div = document.createElement("div");
-    div.className = "tile";
-    if (i === 8) {
-      div.classList.add("empty");
+    const val = positions[i];
+    if (val === 8) {
+      div.className = "tile empty";
     } else {
-      const r = Math.floor(i / 3);
-      const c = i % 3;
-      div.style.backgroundPosition = `${c * 50}% ${r * 50}%`;
+      div.className = "tile";
+      const r = Math.floor(val / 3);
+      const c = val % 3;
+      div.style.backgroundPosition = `-${c * 120}px -${r * 120}px`;
+      div.onclick = () => move(i);
     }
-    div.onclick = () => click(i);
-    el.appendChild(div);
-    board.push(div);
+    board.appendChild(div);
   }
-  empty = 8;
-  won = false;
-  shuffle();
 }
 
-function click(pos) {
+function move(index) {
   if (won) return;
   const er = Math.floor(empty / 3), ec = empty % 3;
-  const pr = Math.floor(pos / 3), pc = pos % 3;
-  if (Math.abs(er - pr) + Math.abs(ec - pc) === 1) {
-    // échange visuel
-    const tile = board[pos];
-    const emptyTile = board[empty];
-    const bg = tile.style.backgroundPosition;
-    tile.style.backgroundPosition = "";
-    tile.className = "tile empty";
-    emptyTile.style.backgroundPosition = bg;
-    emptyTile.className = "tile";
-    // échange dans le tableau
-    [board[pos], board[empty]] = [board[empty], board[pos]];
-    empty = pos;
+  const ir = Math.floor(index / 3), ic = index % 3;
+  if (Math.abs(er - ir) + Math.abs(ec - ic) === 1) {
+    [positions[index], positions[empty]] = [positions[empty], positions[index]];
+    empty = index;
+    draw();
     checkWin();
   }
 }
 
 function checkWin() {
-  for (let i = 0; i < 8; i++) {
-    const r = Math.floor(i / 3);
-    const c = i % 3;
-    const expected = `${c * 50}% ${r * 50}%`;
-    if (board[i].style.backgroundPosition !== expected) return;
+  for (let i = 0; i < 9; i++) {
+    if (positions[i] !== i) return;
   }
-  if (board[8].classList.contains("empty")) {
-    won = true;
-    fireworks();
-    setTimeout(() => {
-      document.getElementById("board").style.display = "none";
-      document.getElementById("win").style.display = "block";
-    }, 600);
-  }
-}
-
-function fireworks() {
-  for (let i = 0; i < 60; i++) {
-    const f = document.createElement("div");
-    f.className = "firework";
-    f.style.left = "50%";
-    f.style.top = "45%";
-    f.style.background = `hsl(${Math.random()*360},90%,60%)`;
-    f.style.setProperty("--tx", `${(Math.random()-0.5)*600}px`);
-    f.style.setProperty("--ty", `${(Math.random()-0.5)*600}px`);
-    document.body.appendChild(f);
-    setTimeout(() => f.remove(), 1000);
-  }
+  won = true;
+  setTimeout(() => {
+    document.getElementById("board").style.display = "none";
+    document.getElementById("win").style.display = "block";
+  }, 400);
 }
 
 function shuffle() {
-  if (won) return;
-  for (let n = 0; n < 100; n++) {
+  if (won) {
+    won = false;
+    document.getElementById("win").style.display = "none";
+    document.getElementById("board").style.display = "grid";
+  }
+  for (let i = 0; i < 100; i++) {
     const moves = [];
     const er = Math.floor(empty / 3), ec = empty % 3;
     if (er > 0) moves.push(empty - 3);
@@ -172,22 +134,13 @@ function shuffle() {
     if (ec > 0) moves.push(empty - 1);
     if (ec < 2) moves.push(empty + 1);
     const m = moves[Math.floor(Math.random() * moves.length)];
-    // mouvement silencieux
-    const tile = board[m];
-    const emptyTile = board[empty];
-    const bg = tile.style.backgroundPosition;
-    tile.style.backgroundPosition = "";
-    tile.className = "tile empty";
-    emptyTile.style.backgroundPosition = bg;
-    emptyTile.className = "tile";
-    [board[m], board[empty]] = [board[empty], board[m]];
+    [positions[m], positions[empty]] = [positions[empty], positions[m]];
     empty = m;
   }
-  document.getElementById("win").style.display = "none";
-  document.getElementById("board").style.display = "grid";
+  draw();
 }
 
-createBoard();
+shuffle();
 </script>
 </body>
 </html>
