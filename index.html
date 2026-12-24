@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Puzzle QR – Cadeau Noël</title>
+<title>Puzzle → QR Code</title>
 <style>
   body {
     font-family: system-ui, sans-serif;
@@ -15,12 +15,12 @@
     margin: 0;
     padding: 20px;
   }
-  h1 { color: #2c3e50; margin-bottom: 10px; }
+  h1 { color: #2c3e50; }
   #puzzle-container {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    width: min(90vw, 400px);
-    height: min(90vw, 400px);
+    grid-template-columns: repeat(3, 1fr);
+    width: min(90vw, 360px);
+    height: min(90vw, 360px);
     gap: 2px;
     background: #333;
     border: 4px solid #2c3e50;
@@ -28,30 +28,28 @@
     margin: 20px 0;
   }
   .tile {
-    background-size: 400% 400%;
-    background-image: url('https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=https://cadeau-noel-2026.netlify.app&margin=0');
+    background-size: 300% 300%;
+    background-image: url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=80');
     cursor: pointer;
   }
   .empty { background: #ddd; }
-  #message { font-size: 1.2rem; font-weight: bold; color: #27ae60; min-height: 30px; }
   button {
-    margin-top: 15px;
+    margin-top: 10px;
     padding: 10px 20px;
-    font-size: 1rem;
     background: #2c3e50;
     color: white;
     border: none;
     border-radius: 6px;
     cursor: pointer;
   }
-  #qr-final { display: none; margin-top: 20px; text-align: center; }
+  #qr-final { display: none; text-align: center; margin-top: 20px; }
   #qr-final img { width: 250px; height: 250px; }
 </style>
 </head>
 <body>
 
-<h1>Résous le puzzle pour révéler le QR code</h1>
-<p>Fais glisser les pièces pour reconstituer l’image.</p>
+<h1>Résous le puzzle</h1>
+<p>Reconstitue la photo pour découvrir la suite.</p>
 
 <div id="puzzle-container"></div>
 <div id="message"></div>
@@ -63,7 +61,7 @@
 </div>
 
 <script>
-const size = 4;
+const size = 3;
 let tiles = [];
 
 function init() {
@@ -79,7 +77,6 @@ function init() {
       const row = Math.floor(i / size);
       const col = i % size;
       tile.style.backgroundPosition = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
-      tile.dataset.index = i;
       tile.onclick = () => moveTile(i);
     }
     container.appendChild(tile);
@@ -97,10 +94,10 @@ function moveTile(index) {
     const tempBg = tile.style.backgroundPosition;
     tile.style.backgroundPosition = "";
     tile.className = "tile empty";
-    delete tile.dataset.index;
     empty.style.backgroundPosition = tempBg;
     empty.className = "tile";
-    empty.dataset.index = tile.dataset.index || index;
+    empty.onclick = () => moveTile(index);
+    tile.onclick = null;
     [tiles[index], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[index]];
     checkSolved();
   }
@@ -115,14 +112,16 @@ function checkSolved() {
   }
   if (solved && tiles[size*size-1].classList.contains("empty")) {
     document.getElementById("message").textContent = "Puzzle résolu !";
-    document.getElementById("qr-final").style.display = "block";
-    document.getElementById("puzzle-container").style.display = "none";
+    setTimeout(() => {
+      document.getElementById("puzzle-container").style.display = "none";
+      document.getElementById("qr-final").style.display = "block";
+    }, 600);
   }
 }
 
 function shuffle(doShuffle = true) {
   if (!doShuffle) return;
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 150; i++) {
     const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
     const neighbors = [];
     const r = Math.floor(emptyIndex / size), c = emptyIndex % size;
