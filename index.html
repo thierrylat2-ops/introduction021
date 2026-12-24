@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Puzzle → QR Code</title>
+<title>Puzzle → Escape Game</title>
 <style>
   body {
     font-family: system-ui, sans-serif;
@@ -14,6 +14,7 @@
     min-height: 100vh;
     margin: 0;
     padding: 20px;
+    text-align: center;
   }
   h1 { color: #2c3e50; }
   #puzzle-container {
@@ -42,33 +43,59 @@
     border-radius: 6px;
     cursor: pointer;
   }
-  #qr-final { display: none; text-align: center; margin-top: 20px; }
-  #qr-final img { width: 250px; height: 250px; }
+  #win {
+    display: none;
+    margin-top: 30px;
+  }
+  #win h2 { color: #27ae60; font-size: 2rem; }
+  #win a {
+    display: inline-block;
+    margin-top: 15px;
+    padding: 12px 24px;
+    background: #e74c3c;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: bold;
+  }
+  .firework {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: explode 1s ease-out forwards;
+  }
+  @keyframes explode {
+    to { transform: translate(var(--x), var(--y)); opacity: 0; }
+  }
 </style>
 </head>
 <body>
 
 <h1>Résous le puzzle</h1>
-<p>Reconstitue la photo pour découvrir la suite.</p>
+<p>Reconstitue la photo pour gagner.</p>
 
 <div id="puzzle-container"></div>
 <div id="message"></div>
 <button onclick="shuffle()">Mélanger</button>
 
-<div id="qr-final">
-  <p><strong>Bravo ! Scanne ce QR code :</strong></p>
-  <img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=https://cadeau-noel-2026.netlify.app" alt="QR Code">
+<div id="win">
+  <h2>🎉 Gagné ! 🎉</h2>
+  <p>Voici le lien de l’escape game :</p>
+  <a href="https://cadeau-noel-2026.netlify.app" target="_blank">Ouvrir l’escape game</a>
 </div>
 
 <script>
 const size = 3;
 let tiles = [];
-let isShuffling = false;
+let solved = false;
 
 function init() {
   const container = document.getElementById("puzzle-container");
   container.innerHTML = "";
   tiles = [];
+  solved = false;
   for (let i = 0; i < size * size; i++) {
     const tile = document.createElement("div");
     tile.className = "tile";
@@ -83,11 +110,11 @@ function init() {
     container.appendChild(tile);
     tiles.push(tile);
   }
-  shuffle(true);
+  shuffle(false);
 }
 
 function moveTile(index) {
-  if (isShuffling) return;
+  if (solved) return;
   const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
   const row = Math.floor(index / size), col = index % size;
   const eRow = Math.floor(emptyIndex / size), eCol = emptyIndex % size;
@@ -106,29 +133,39 @@ function moveTile(index) {
 }
 
 function checkSolved() {
-  if (isShuffling) return;
-  let solved = true;
   for (let i = 0; i < size * size - 1; i++) {
     const row = Math.floor(i / size), col = i % size;
     const expected = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
-    if (tiles[i].style.backgroundPosition !== expected) solved = false;
+    if (tiles[i].style.backgroundPosition !== expected) return;
   }
-  if (solved && tiles[size*size-1].classList.contains("empty")) {
-    document.getElementById("message").textContent = "Puzzle résolu !";
+  if (tiles[size*size-1].classList.contains("empty")) {
+    solved = true;
+    document.getElementById("message").textContent = "";
+    fireworks();
     setTimeout(() => {
       document.getElementById("puzzle-container").style.display = "none";
-      document.getElementById("qr-final").style.display = "block";
-    }, 500);
+      document.getElementById("win").style.display = "block";
+    }, 800);
   }
 }
 
-function shuffle(force = false) {
-  isShuffling = true;
-  document.getElementById("message").textContent = "";
-  document.getElementById("qr-final").style.display = "none";
-  document.getElementById("puzzle-container").style.display = "grid";
+function fireworks() {
+  for (let i = 0; i < 40; i++) {
+    const fw = document.createElement("div");
+    fw.className = "firework";
+    fw.style.left = "50%";
+    fw.style.top = "40%";
+    fw.style.background = `hsl(${Math.random()*360}, 100%, 60%)`;
+    fw.style.setProperty("--x", `${(Math.random()-0.5)*400}px`);
+    fw.style.setProperty("--y", `${(Math.random()-0.5)*400}px`);
+    document.body.appendChild(fw);
+    setTimeout(() => fw.remove(), 1000);
+  }
+}
 
-  for (let i = 0; i < 200; i++) {
+function shuffle(doShuffle = true) {
+  if (!doShuffle || solved) return;
+  for (let i = 0; i < 120; i++) {
     const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
     const neighbors = [];
     const r = Math.floor(emptyIndex / size), c = emptyIndex % size;
@@ -136,21 +173,11 @@ function shuffle(force = false) {
     if (r < size-1) neighbors.push(emptyIndex + size);
     if (c > 0) neighbors.push(emptyIndex - 1);
     if (c < size-1) neighbors.push(emptyIndex + 1);
-    if (neighbors.length) {
-      const randIndex = neighbors[Math.floor(Math.random() * neighbors.length)];
-      // Move without checking solved
-      const tile = tiles[randIndex], empty = tiles[emptyIndex];
-      const tempBg = tile.style.backgroundPosition;
-      tile.style.backgroundPosition = "";
-      tile.className = "tile empty";
-      empty.style.backgroundPosition = tempBg;
-      empty.className = "tile";
-      empty.onclick = () => moveTile(randIndex);
-      tile.onclick = null;
-      [tiles[randIndex], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[randIndex]];
-    }
+    if (neighbors.length) moveTile(neighbors[Math.floor(Math.random()*neighbors.length)]);
   }
-  isShuffling = false;
+  document.getElementById("message").textContent = "";
+  document.getElementById("win").style.display = "none";
+  document.getElementById("puzzle-container").style.display = "grid";
 }
 init();
 </script>
