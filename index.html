@@ -17,13 +17,13 @@
     text-align: center;
   }
   h1 { color: #2c3e50; }
-  #puzzle-container {
+  #board {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     width: min(90vw, 360px);
     height: min(90vw, 360px);
-    gap: 2px;
-    background: #333;
+    gap: 3px;
+    background: #222;
     border: 4px solid #2c3e50;
     border-radius: 8px;
     margin: 20px 0;
@@ -33,7 +33,7 @@
     background-image: url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=80');
     cursor: pointer;
   }
-  .empty { background: #ddd; }
+  .empty { background: #ccc; }
   button {
     margin-top: 10px;
     padding: 10px 20px;
@@ -44,7 +44,7 @@
     cursor: pointer;
   }
   #win { display: none; margin-top: 30px; }
-  #win h2 { color: #27ae60; font-size: 2rem; }
+  #win h2 { color: #27ae60; font-size: 2.2rem; }
   #win a {
     display: inline-block;
     margin-top: 15px;
@@ -57,14 +57,14 @@
   }
   .firework {
     position: fixed;
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     pointer-events: none;
-    animation: explode 1s ease-out forwards;
+    animation: boom 1s ease-out forwards;
   }
-  @keyframes explode {
-    to { transform: translate(var(--x), var(--y)); opacity: 0; }
+  @keyframes boom {
+    to { transform: translate(var(--tx), var(--ty)); opacity: 0; }
   }
 </style>
 </head>
@@ -73,8 +73,7 @@
 <h1>Résous le puzzle</h1>
 <p>Reconstitue la photo pour gagner.</p>
 
-<div id="puzzle-container"></div>
-<div id="message"></div>
+<div id="board"></div>
 <button onclick="shuffle()">Mélanger</button>
 
 <div id="win">
@@ -85,116 +84,110 @@
 
 <script>
 const size = 3;
-let tiles = [];
-let solved = false;
-let shuffling = false;
+let board = []; // contient les indices corrects des tuiles
+let empty = 8;
+let won = false;
 
-function init() {
-  const container = document.getElementById("puzzle-container");
-  container.innerHTML = "";
-  tiles = [];
-  solved = false;
-  for (let i = 0; i < size * size; i++) {
-    const tile = document.createElement("div");
-    tile.className = "tile";
-    if (i === size * size - 1) {
-      tile.classList.add("empty");
+function createBoard() {
+  const el = document.getElementById("board");
+  el.innerHTML = "";
+  board = [];
+  for (let i = 0; i < 9; i++) {
+    const div = document.createElement("div");
+    div.className = "tile";
+    if (i === 8) {
+      div.classList.add("empty");
     } else {
-      const row = Math.floor(i / size);
-      const col = i % size;
-      tile.style.backgroundPosition = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
-      tile.dataset.correct = i;
-      tile.onclick = () => moveTile(i);
+      const r = Math.floor(i / 3);
+      const c = i % 3;
+      div.style.backgroundPosition = `${c * 50}% ${r * 50}%`;
     }
-    container.appendChild(tile);
-    tiles.push(tile);
+    div.onclick = () => click(i);
+    el.appendChild(div);
+    board.push(div);
   }
-  shuffle(true);
+  empty = 8;
+  won = false;
+  shuffle();
 }
 
-function moveTile(index) {
-  if (solved || shuffling) return;
-  const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
-  const row = Math.floor(index / size), col = index % size;
-  const eRow = Math.floor(emptyIndex / size), eCol = emptyIndex % size;
-  if (Math.abs(row - eRow) + Math.abs(col - eCol) === 1) {
-    const tile = tiles[index], empty = tiles[emptyIndex];
-    const tempBg = tile.style.backgroundPosition;
-    const tempCorrect = tile.dataset.correct;
+function click(pos) {
+  if (won) return;
+  const er = Math.floor(empty / 3), ec = empty % 3;
+  const pr = Math.floor(pos / 3), pc = pos % 3;
+  if (Math.abs(er - pr) + Math.abs(ec - pc) === 1) {
+    // échange visuel
+    const tile = board[pos];
+    const emptyTile = board[empty];
+    const bg = tile.style.backgroundPosition;
     tile.style.backgroundPosition = "";
     tile.className = "tile empty";
-    delete tile.dataset.correct;
-    empty.style.backgroundPosition = tempBg;
-    empty.className = "tile";
-    empty.dataset.correct = tempCorrect;
-    empty.onclick = () => moveTile(index);
-    tile.onclick = null;
-    [tiles[index], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[index]];
-    checkSolved();
+    emptyTile.style.backgroundPosition = bg;
+    emptyTile.className = "tile";
+    // échange dans le tableau
+    [board[pos], board[empty]] = [board[empty], board[pos]];
+    empty = pos;
+    checkWin();
   }
 }
 
-function checkSolved() {
-  if (shuffling) return;
-  for (let i = 0; i < size * size - 1; i++) {
-    if (tiles[i].dataset.correct != i) return;
+function checkWin() {
+  for (let i = 0; i < 8; i++) {
+    const r = Math.floor(i / 3);
+    const c = i % 3;
+    const expected = `${c * 50}% ${r * 50}%`;
+    if (board[i].style.backgroundPosition !== expected) return;
   }
-  if (tiles[size*size-1].classList.contains("empty")) {
-    solved = true;
+  if (board[8].classList.contains("empty")) {
+    won = true;
     fireworks();
     setTimeout(() => {
-      document.getElementById("puzzle-container").style.display = "none";
+      document.getElementById("board").style.display = "none";
       document.getElementById("win").style.display = "block";
-    }, 700);
+    }, 600);
   }
 }
 
 function fireworks() {
-  for (let i = 0; i < 50; i++) {
-    const fw = document.createElement("div");
-    fw.className = "firework";
-    fw.style.left = "50%";
-    fw.style.top = "40%";
-    fw.style.background = `hsl(${Math.random()*360}, 100%, 60%)`;
-    fw.style.setProperty("--x", `${(Math.random()-0.5)*500}px`);
-    fw.style.setProperty("--y", `${(Math.random()-0.5)*500}px`);
-    document.body.appendChild(fw);
-    setTimeout(() => fw.remove(), 1000);
+  for (let i = 0; i < 60; i++) {
+    const f = document.createElement("div");
+    f.className = "firework";
+    f.style.left = "50%";
+    f.style.top = "45%";
+    f.style.background = `hsl(${Math.random()*360},90%,60%)`;
+    f.style.setProperty("--tx", `${(Math.random()-0.5)*600}px`);
+    f.style.setProperty("--ty", `${(Math.random()-0.5)*600}px`);
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 1000);
   }
 }
 
-function shuffle(force = false) {
-  if (solved && !force) return;
-  shuffling = true;
-  for (let i = 0; i < 200; i++) {
-    const emptyIndex = tiles.findIndex(t => t.classList.contains("empty"));
-    const neighbors = [];
-    const r = Math.floor(emptyIndex / size), c = emptyIndex % size;
-    if (r > 0) neighbors.push(emptyIndex - size);
-    if (r < size-1) neighbors.push(emptyIndex + size);
-    if (c > 0) neighbors.push(emptyIndex - 1);
-    if (c < size-1) neighbors.push(emptyIndex + 1);
-    if (neighbors.length) {
-      const rand = neighbors[Math.floor(Math.random()*neighbors.length)];
-      // Move without checking win
-      const tile = tiles[rand], empty = tiles[emptyIndex];
-      const tempBg = tile.style.backgroundPosition;
-      const tempCorrect = tile.dataset.correct;
-      tile.style.backgroundPosition = "";
-      tile.className = "tile empty";
-      delete tile.dataset.correct;
-      empty.style.backgroundPosition = tempBg;
-      empty.className = "tile";
-      empty.dataset.correct = tempCorrect;
-      [tiles[rand], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[rand]];
-    }
+function shuffle() {
+  if (won) return;
+  for (let n = 0; n < 100; n++) {
+    const moves = [];
+    const er = Math.floor(empty / 3), ec = empty % 3;
+    if (er > 0) moves.push(empty - 3);
+    if (er < 2) moves.push(empty + 3);
+    if (ec > 0) moves.push(empty - 1);
+    if (ec < 2) moves.push(empty + 1);
+    const m = moves[Math.floor(Math.random() * moves.length)];
+    // mouvement silencieux
+    const tile = board[m];
+    const emptyTile = board[empty];
+    const bg = tile.style.backgroundPosition;
+    tile.style.backgroundPosition = "";
+    tile.className = "tile empty";
+    emptyTile.style.backgroundPosition = bg;
+    emptyTile.className = "tile";
+    [board[m], board[empty]] = [board[empty], board[m]];
+    empty = m;
   }
-  shuffling = false;
   document.getElementById("win").style.display = "none";
-  document.getElementById("puzzle-container").style.display = "grid";
-  document.getElementById("message").textContent = "";
+  document.getElementById("board").style.display = "grid";
 }
-init();
+
+createBoard();
 </script>
 </body>
 </html>
